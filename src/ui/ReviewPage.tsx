@@ -1,5 +1,5 @@
 import { Chess } from 'chess.js';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { formatSeconds, timeSpent } from '../analysis/clock';
 import { exportPgn, numberMoves } from '../analysis/exportPgn';
 import { toSan } from '../analysis/explain';
@@ -26,8 +26,10 @@ const CAN_IMPROVE = new Set(['good', 'tricky', 'inaccuracy', 'mistake', 'miss', 
 type Tryout = {
   from: number;
   moves: string[];
-  /** Moves still to be played by themselves, to show how a line continues. */
+  /** The rest of the engine's line, after the moves on the board. */
   upcoming?: string[];
+  /** True while the rest plays by itself. */
+  isPlaying?: boolean;
 };
 
 const STEP_DELAY = 900;
@@ -49,22 +51,23 @@ export function ReviewPage({ id, startAt }: { id: string; startAt: number }) {
     [last],
   );
 
-  // Going back inside a tryout takes back its moves before leaving it.
+  // Going back inside a tryout steps through its moves before leaving it.
   const back = useCallback(() => {
-    if (tryout && tryout.moves.length > 1) setTryout({ from: tryout.from, moves: tryout.moves.slice(0, -1) });
+    if (tryout && tryout.moves.length > 1) setTryout(goToStep(tryout, tryout.moves.length - 1));
     else if (tryout) select(tryout.from);
     else select(current - 1);
   }, [tryout, current, select]);
 
   const forward = useCallback(() => {
-    if (tryout) setTryout(playUpcoming);
+    if (tryout) setTryout(goToStep(tryout, tryout.moves.length + 1));
     else select(current + 1);
   }, [tryout, current, select]);
 
   // A line that shows itself plays one move at a time.
   useEffect(() => {
-    if (!tryout?.upcoming?.length) return;
-    const timer = setTimeout(() => setTryout(playUpcoming), STEP_DELAY);
+    if (!tryout?.isPlaying) return;
+    const step = tryout.moves.length + 1;
+    const timer = setTimeout(() => setTryout(goToStep(tryout, step, true)), STEP_DELAY);
     return () => clearTimeout(timer);
   }, [tryout]);
 
@@ -137,6 +140,13 @@ export function ReviewPage({ id, startAt }: { id: string; startAt: number }) {
   const followUp = evals[current]?.lines[0]?.pv ?? [];
   const showBest = !tryout && move !== undefined && CAN_IMPROVE.has(move.label) && bestMove !== ply?.uci;
 
+  /** Shows an engine line on the board and plays it from the chosen move on. */
+  function playLine(from: number, before: string[], line: string[], step = 1) {
+    setTryout(goToStep({ from, moves: [...before, ...line] }, before.length + step, true));
+    // On a phone the lines are below the board, which may be out of view.
+    document.querySelector('.board-row')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+
   function play(uci: string) {
     if (tryout) setTryout({ from: tryout.from, moves: [...tryout.moves, uci] });
     else if (game!.plies[current]?.uci === uci) select(current + 1);
@@ -201,8 +211,22 @@ export function ReviewPage({ id, startAt }: { id: string; startAt: number }) {
           {tryout && position ? (
             <>
               <h2>Another line</h2>
-              <p>{position.text}</p>
-              <button onClick={() => select(tryout.from)}>Back to the game</button>
+              <p>
+                <LineMoves
+                  fen={position.fenBefore}
+                  line={[...tryout.moves, ...(tryout.upcoming ?? [])]}
+                  current={tryout.moves.length}
+                  onPick={step => setTryout(goToStep(tryout, step))}
+                />
+              </p>
+              <div className="coach-buttons">
+                {!!tryout.upcoming?.length && (
+                  <button onClick={() => setTryout({ ...tryout, isPlaying: !tryout.isPlaying })}>
+                    {tryout.isPlaying ? 'Pause' : 'Play the rest'}
+                  </button>
+                )}
+                <button onClick={() => select(tryout.from)}>Back to the game</button>
+              </div>
               {live.error && <p className="error">{live.error}</p>}
             </>
           ) : move && ply ? (
@@ -216,19 +240,13 @@ export function ReviewPage({ id, startAt }: { id: string; startAt: number }) {
               <div className="coach-buttons">
                 {showBest && bestMove && (
                   <button
-                    onClick={() =>
-                      setTryout({
-                        from: current - 1,
-                        moves: [bestMove],
-                        upcoming: evals[current - 1]!.lines[0]!.pv.slice(1, 5),
-                      })
-                    }
+                    onClick={() => playLine(current - 1, [], evals[current - 1]!.lines[0]!.pv)}
                   >
                     Show the best move
                   </button>
                 )}
                 {move.label !== 'book' && followUp.length > 0 && (
-                  <button onClick={() => setTryout({ from: current, moves: [followUp[0]!], upcoming: followUp.slice(1, 5) })}>
+                  <button onClick={() => playLine(current, [], followUp)}>
                     Show what follows
                   </button>
                 )}
@@ -268,7 +286,12 @@ export function ReviewPage({ id, startAt }: { id: string; startAt: number }) {
               : 'No threat to show here: the king is in check or the game is over.'}
           </p>
         ) : (
-          <EngineLines fen={fen} result={shownEval} waiting={!!tryout && !position?.isOver} />
+          <EngineLines
+            fen={fen}
+            result={shownEval}
+            waiting={!!tryout && !position?.isOver}
+            onPick={(line, step) => playLine(tryout?.from ?? current, tryout?.moves ?? [], line, step)}
+          />
         )}
         <EvalGraph game={game} evals={evals} moves={review?.moves} current={current} onSelect={select} />
         <MoveSheet game={game} moves={review?.moves} spent={spent} current={tryout ? tryout.from : current} onSelect={select} />
@@ -302,18 +325,15 @@ export function ReviewPage({ id, startAt }: { id: string; startAt: number }) {
   );
 }
 
-/** Moves the next waiting move of a line onto the board. */
-function playUpcoming(tryout: Tryout | null): Tryout | null {
-  if (!tryout?.upcoming?.length) return tryout;
-  const [next, ...upcoming] = tryout.upcoming;
-  return { from: tryout.from, moves: [...tryout.moves, next!], upcoming };
+/** The same line with its first `step` moves on the board. */
+function goToStep({ from, moves, upcoming = [] }: Tryout, step: number, isPlaying = false): Tryout {
+  const line = [...moves, ...upcoming];
+  return { from, moves: line.slice(0, step), upcoming: line.slice(step), isPlaying: isPlaying && step < line.length };
 }
 
 function tryoutPosition(game: Game, tryout: Tryout) {
   const startOfTry = game.plies[tryout.from]?.fenBefore ?? game.plies.at(-1)!.fenAfter;
   const chess = new Chess(startOfTry);
-  const number = Number(startOfTry.split(' ')[5]);
-  const whiteFirst = chess.turn() === 'w';
   const sans = tryout.moves.map(uci => chess.move(uci).san);
   const isOver = chess.isGameOver();
   const value = !chess.isCheckmate() ? 0 : chess.turn() === 'b' ? 1 : -1;
@@ -325,7 +345,7 @@ function tryoutPosition(game: Game, tryout: Tryout) {
     fen: chess.fen(),
     lastMove: tryout.moves.at(-1),
     san: sans.at(-1),
-    text: numberMoves(sans, number, whiteFirst),
+    fenBefore: startOfTry,
     isOver,
     over,
   };
@@ -362,9 +382,41 @@ function EvalBar({ score, orientation }: { score?: Score; orientation: Color }) 
   );
 }
 
-/** What the engine would play from the position on the board. */
-function EngineLines({ fen, result, waiting }: { fen: string; result?: PositionEval; waiting: boolean }) {
+type LineMovesProps = {
+  fen: string;
+  line: string[];
+  /** How many of the moves are on the board. */
+  current?: number;
+  onPick: (step: number) => void;
+};
+
+/** A line of moves where each move is a button that goes to it. */
+function LineMoves({ fen, line, current, onPick }: LineMovesProps) {
   const parts = fen.split(' ');
+  const offset = parts[1] === 'w' ? 0 : 1;
+  return toSan(fen, line, line.length).map((san, i) => {
+    const isWhite = (i + offset) % 2 === 0;
+    const number = Number(parts[5]) + Math.floor((i + offset) / 2);
+    return (
+      <Fragment key={i}>
+        {isWhite ? `${number}. ` : i === 0 ? `${number}... ` : ''}
+        <button className="line-move" aria-current={i + 1 === current ? 'step' : undefined} onClick={() => onPick(i + 1)}>
+          {san}
+        </button>{' '}
+      </Fragment>
+    );
+  });
+}
+
+type EngineLinesProps = {
+  fen: string;
+  result?: PositionEval;
+  waiting: boolean;
+  onPick: (line: string[], step: number) => void;
+};
+
+/** What the engine would play from the position on the board. */
+function EngineLines({ fen, result, waiting, onPick }: EngineLinesProps) {
   return (
     <ol className="engine-lines" aria-label="Best moves from here">
       {[0, 1].map(index => {
@@ -372,7 +424,7 @@ function EngineLines({ fen, result, waiting }: { fen: string; result?: PositionE
         if (!line) return <li key={index}>{index === 0 && !result && waiting ? 'Thinking…' : '\u00a0'}</li>;
         return (
           <li key={index}>
-            <b>{formatScore(line.score)}</b> {numberMoves(toSan(fen, line.pv), Number(parts[5]), parts[1] === 'w')}
+            <b>{formatScore(line.score)}</b> <LineMoves fen={fen} line={line.pv} onPick={step => onPick(line.pv, step)} />
           </li>
         );
       })}
