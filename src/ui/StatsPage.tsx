@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { LABELS } from '../analysis/labels';
-import { average } from '../analysis/phases';
+import { average, type Stage } from '../analysis/phases';
 import type { Color, Label } from '../analysis/types';
 import { db } from '../data/db';
 import { reviewMany, useQueue } from '../data/runReview';
 import { useSettings } from '../data/settings';
-import { loadReviewedGames, summarize, type ReviewedGame, type Row, type Stats } from '../data/stats';
+import { loadReviewedGames, summarize, type IdeaRow, type MissedMove, type ReviewedGame, type Row, type Stats } from '../data/stats';
 import { Badge } from './Badge';
 import { Board } from './Board';
 
@@ -92,13 +92,18 @@ export function StatsPage() {
           value={stats.chances ? `${Math.round((stats.punished / stats.chances) * 100)}%` : '–'}
           note={`${stats.punished} of ${stats.chances}`}
         />
+        <Tile
+          name="Winning games you won"
+          value={stats.winning ? `${stats.converted} of ${stats.winning}` : '–'}
+        />
+        <Tile name="Losing games you saved" value={stats.losing ? `${stats.saved} of ${stats.losing}` : '–'} />
       </dl>
 
-      <Insight stats={stats} />
+      <GameFlow stats={stats} />
+      <Ideas stats={stats} />
       <AccuracyLine games={shown} />
 
       <div className="bar-groups">
-        <Bars title="By phase" rows={stats.phases} unit="moves" />
         <Bars title="By colour" rows={stats.colors} unit="games" />
         <Bars title="By time control" rows={stats.timeClasses} unit="games" />
         <Bars title="By time on the clock" rows={stats.clock} unit="moves" />
@@ -161,19 +166,125 @@ function Tile({ name, value, note }: { name: string; value: string; note?: strin
   );
 }
 
-/** One sentence about where there is most to gain. */
-function Insight({ stats }: { stats: Stats }) {
-  const phases = stats.phases.filter(row => row.value !== null && row.count >= 20);
-  if (phases.length < 2) return null;
-  const weakest = phases.reduce((low, row) => (row.value! < low.value! ? row : low));
-  const strongest = phases.reduce((high, row) => (row.value! > high.value! ? row : high));
-  if (strongest.value! - weakest.value! < 2) return null;
-  const link = { Opening: 'hangingPiece', Middlegame: 'fork', Endgame: 'pawnEndgame' }[weakest.name];
+const PRACTICE: Record<Stage, { theme: string; name: string }> = {
+  Opening: { theme: 'hangingPiece', name: 'hanging pieces' },
+  'Early middlegame': { theme: 'fork', name: 'forks' },
+  'Late middlegame': { theme: 'deflection', name: 'deflections' },
+  Endgame: { theme: 'rookEndgame', name: 'rook endgames' },
+};
+
+/** Where in the game you lose the most, from the first move to the last. */
+function GameFlow({ stats }: { stats: Stats }) {
+  const rows = stats.stages.filter(row => row.moves > 0);
+  const known = rows.filter(row => row.moves >= 20);
+  const worst = known.length > 1 ? known.reduce((most, row) => (row.cost > most.cost ? row : most)) : null;
+  const highest = Math.max(...rows.map(row => row.cost), 0.01);
   return (
-    <p className="insight">
-      Your weakest phase is the <strong>{weakest.name.toLowerCase()}</strong>: {weakest.value!.toFixed(0)} accuracy,
-      against {strongest.value!.toFixed(0)} in the {strongest.name.toLowerCase()}.{' '}
-      <a href={`#/puzzles/${link}`}>Practise it with puzzles</a>
+    <section>
+      <h2>Where your games slip</h2>
+      {worst && (
+        <p className="insight">
+          You lose the most in the <strong>{worst.name.toLowerCase()}</strong>: about {worst.cost.toFixed(2)} points a
+          game. <a href={`#/puzzles/${PRACTICE[worst.name].theme}`}>Practise {PRACTICE[worst.name].name}</a>
+        </p>
+      )}
+      <div className="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Stage</th>
+              <th scope="col" className="wide">Points lost per game</th>
+              <th scope="col">Accuracy</th>
+              <th scope="col">Errors in 10 moves</th>
+              <th scope="col">Chance after it</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(row => (
+              <tr key={row.name} title={`${row.moves} of your moves`}>
+                <th scope="row">{row.name}</th>
+                <td className="wide">
+                  <span className="cost">
+                    <span className="track">
+                      <i style={{ width: `${(row.cost / highest) * 100}%` }} />
+                    </span>
+                    {row.cost.toFixed(2)}
+                  </span>
+                </td>
+                <td>{row.accuracy?.toFixed(0)}</td>
+                <td>{row.errors.toFixed(1)}</td>
+                <td>{row.standing === null ? '–' : `${Math.round(row.standing * 100)}%`}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="chart-note">
+        A win is 1 point. The chance after a stage is your average chance of scoring when it ends, where 50% is level.
+      </p>
+    </section>
+  );
+}
+
+/** The tactics behind your mistakes: what you didn't see, and what you let the opponent do. */
+function Ideas({ stats }: { stats: Stats }) {
+  const total = (row: IdeaRow) => row.missed.length + row.allowed.length;
+  const highest = Math.max(...stats.ideas.map(total), 1);
+  return (
+    <section>
+      <h2>Ideas you miss the most</h2>
+      {stats.ideas.length === 0 ? (
+        <p>No tactical mistakes in these games.</p>
+      ) : (
+        <>
+          <p className="key">
+            <i className="missed" /> You missed it <i className="allowed" /> You let the opponent have it
+          </p>
+          <ul className="ideas">
+            {stats.ideas.map(row => (
+              <li key={row.idea}>
+                <details>
+                  <summary>
+                    <strong>{row.name}</strong>
+                    <span className="stack" aria-hidden="true">
+                      {row.missed.length > 0 && <i className="missed" style={{ width: `${(row.missed.length / highest) * 100}%` }} />}
+                      {row.allowed.length > 0 && <i className="allowed" style={{ width: `${(row.allowed.length / highest) * 100}%` }} />}
+                    </span>
+                    <small>
+                      {row.missed.length} missed, {row.allowed.length} allowed
+                    </small>
+                  </summary>
+                  <p>
+                    <a href={`#/puzzles/${row.theme}`}>Practise with puzzles</a>
+                  </p>
+                  <Moments name="Missed" moves={row.missed} />
+                  <Moments name="Allowed" moves={row.allowed} />
+                </details>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {stats.quiet > 0 && (
+        <p className="chart-note">
+          Another {stats.quiet} {stats.quiet === 1 ? 'mistake was' : 'mistakes were'} about the position, not about
+          winning or losing material.
+        </p>
+      )}
+    </section>
+  );
+}
+
+function Moments({ name, moves }: { name: string; moves: MissedMove[] }) {
+  if (moves.length === 0) return null;
+  return (
+    <p className="moments">
+      {name}:{' '}
+      {moves.slice(0, 8).map(({ gameId, ply }, i) => (
+        <a key={`${gameId}/${ply}`} href={`#/game/${encodeURIComponent(gameId)}/${ply}`}>
+          example {i + 1}
+        </a>
+      ))}
     </p>
   );
 }

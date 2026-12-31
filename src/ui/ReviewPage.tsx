@@ -13,6 +13,7 @@ import { DEPTHS, useSettings } from '../data/settings';
 import { Badge } from './Badge';
 import { Board } from './Board';
 import { EvalGraph } from './EvalGraph';
+import { Icon } from './Icon';
 import { MoveSheet } from './MoveSheet';
 import { playMove, speak } from './sound';
 import { Summary } from './Summary';
@@ -185,16 +186,16 @@ export function ReviewPage({ id, startAt }: { id: string; startAt: number }) {
         <PlayerBar color={orientation} saved={saved} game={game} current={current} />
         <nav className="controls" aria-label="Moves">
           <button onClick={() => select(0)} aria-label="First move" disabled={current === 0 && !tryout}>
-            ⏮︎
+            <Icon name="first" />
           </button>
           <button onClick={back} aria-label="Previous move" disabled={current === 0 && !tryout}>
-            ◀︎
+            <Icon name="previous" />
           </button>
           <button onClick={forward} aria-label="Next move" disabled={tryout ? !tryout.upcoming?.length : current === last}>
-            ▶︎
+            <Icon name="next" />
           </button>
           <button onClick={() => select(last)} aria-label="Last move" disabled={current === last && !tryout}>
-            ⏭︎
+            <Icon name="last" />
           </button>
           <button onClick={() => select(nextKeyMove! + 1)} disabled={nextKeyMove === undefined}>
             Next key move

@@ -14,6 +14,13 @@ export type Settings = {
   voice: boolean;
   arrows: boolean;
   badges: boolean;
+  /** Names from src/ui/look.ts. */
+  board: string;
+  pieces: string;
+  coordinates: boolean;
+  /** Dots on the squares a picked-up piece can go to. */
+  dots: boolean;
+  animation: boolean;
   /** Whose key moves to stop at. */
   keyMovesOf: 'me' | 'both';
 };
@@ -25,6 +32,11 @@ const DEFAULTS: Settings = {
   voice: false,
   arrows: true,
   badges: true,
+  board: 'blue',
+  pieces: 'classic',
+  coordinates: true,
+  dots: true,
+  animation: true,
   keyMovesOf: 'both',
 };
 

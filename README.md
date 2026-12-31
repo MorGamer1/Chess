@@ -6,8 +6,10 @@ Free game review for your Chess.com games. Type a username, pick a finished game
 - **Review:** accuracy for both players, an evaluation graph, a label and a short note for each move, and the engine's best lines.
 - **Coach:** what a move wins, loses or attacks, how the line continues, what the opponent threatens, and a button that jumps to the next key move. It can read its notes aloud.
 - **Per game:** accuracy by phase, time spent on each move, and a rough rating you played like.
-- **Stats:** accuracy over time, by phase, colour, time control and time left, plus your openings and brilliant moves.
+- **Stats:** which stage of the game costs you the most points, which ideas you miss or allow (forks, pins, mates, free pieces), accuracy over time, by colour, time control and time left, plus your openings and brilliant moves.
+- **Your board:** 10 boards and 12 piece sets, in Settings.
 - **Puzzles:** retry your own mistakes, or practise 20 themes from Lichess's collection, each with a short lesson. They follow your level.
+- **Lines:** click any move in an engine line to play the line on the board from there.
 - **Try your own ideas:** move a piece in any position and Stockfish answers live. Pawns promote to a queen.
 - **Export:** download the game as PGN with evaluations, labels and better lines.
 
@@ -74,4 +76,4 @@ Only finished games can be reviewed. Using an engine during a game breaks Chess.
 
 ## Licence and credits
 
-GPL v3 (see [LICENSE](LICENSE)), as required by [Stockfish](https://stockfishchess.org) and [Chessground](https://github.com/lichess-org/chessground). The browser engine is [Stockfish.js](https://github.com/nmrugg/stockfish.js). Opening names come from [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings) (public domain). Puzzles come from the [Lichess puzzle database](https://database.lichess.org/#puzzles) (CC0), rebuilt with `scripts/update-puzzles.mjs`. The sounds are made by the app itself. If you share the app publicly, share its source code too.
+GPL v3 (see [LICENSE](LICENSE)), as required by [Stockfish](https://stockfishchess.org) and [Chessground](https://github.com/lichess-org/chessground). The browser engine is [Stockfish.js](https://github.com/nmrugg/stockfish.js). Opening names come from [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings) (public domain). Puzzles come from the [Lichess puzzle database](https://database.lichess.org/#puzzles) (CC0), rebuilt with `scripts/update-puzzles.mjs`. Boards and piece sets come from Lichess, see [CREDITS.md](public/pieces/CREDITS.md). The move sounds are Lichess's standard set. Its files say these aren't free to copy, so they are not in this repository: your browser gets them from Lichess's GitHub repository. If you share the app publicly, share its source code too.

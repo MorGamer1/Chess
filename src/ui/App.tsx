@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { stopQueue, useQueue } from '../data/runReview';
+import { useSettings } from '../data/settings';
 import { GamesPage } from './GamesPage';
+import { applyLook } from './look';
 import { PuzzlesPage } from './PuzzlesPage';
 import { ReviewPage } from './ReviewPage';
 import { SettingsDialog } from './SettingsDialog';
@@ -24,6 +26,8 @@ export function App() {
   const [, page = '', id = '', move] = useHash().split('/').map(decodeURIComponent);
   const dialog = useRef<HTMLDialogElement>(null);
   const queue = useQueue();
+  const { board, pieces } = useSettings();
+  useLayoutEffect(() => applyLook(board, pieces), [board, pieces]);
 
   const link = (target: string, name: string, isCurrent: boolean) => (
     <a href={target} aria-current={isCurrent ? 'page' : undefined}>
@@ -68,7 +72,8 @@ export function App() {
       <footer>
         Analysis by <a href="https://stockfishchess.org">Stockfish 19</a> (
         <a href="https://github.com/nmrugg/stockfish.js">Stockfish.js</a>, <a href="/engine/LICENSE.txt">GPL v3</a>
-        ). Puzzles from <a href="https://database.lichess.org/#puzzles">Lichess</a>. Not affiliated with Chess.com.{' '}
+        ). Puzzles, sounds and pieces from <a href="https://lichess.org">Lichess</a> (
+        <a href="/pieces/CREDITS.md">credits</a>). Not affiliated with Chess.com.{' '}
         <a href="https://github.com/MorGamer1/Chess">Source code</a>
       </footer>
       <SettingsDialog ref={dialog} />

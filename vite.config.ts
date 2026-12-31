@@ -7,7 +7,7 @@ const chesscom = {
   '/chesscom': {
     target: process.env.CHESSCOM_API ?? 'https://api.chess.com',
     changeOrigin: true,
-    headers: { 'User-Agent': 'ChessReview/0.2 (self-hosted)' },
+    headers: { 'User-Agent': 'ChessReview/0.3 (self-hosted)' },
     rewrite: (path: string) => path.replace(/^\/chesscom/, '/pub'),
   },
 };

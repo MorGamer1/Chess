@@ -155,8 +155,9 @@ footer {
   border-color: var(--ink-soft);
 }
 .badge {
-  width: 1.25rem;
-  height: 1.25rem;
+  display: block;
+  width: 1.375rem;
+  height: 1.375rem;
   flex: none;
 }
 
@@ -314,6 +315,13 @@ h2 {
 .controls button {
   min-width: 3rem;
   min-height: 2.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.icon {
+  width: 1.25rem;
+  height: 1.25rem;
 }
 .controls button:nth-child(5) {
   margin-left: auto;
@@ -719,7 +727,7 @@ button[aria-pressed='true'] {
 
 /* Settings */
 .settings {
-  width: min(26rem, calc(100vw - 2rem));
+  width: min(36rem, calc(100vw - 1.5rem));
   padding: 1.25rem;
   border: 1px solid var(--rule);
   border-radius: 8px;
@@ -732,6 +740,58 @@ button[aria-pressed='true'] {
 .settings form {
   display: grid;
   gap: 0.9rem;
+}
+.settings fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.settings legend,
+.settings h3 {
+  margin: 0 0 0.4rem;
+  padding: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+.settings .primary {
+  position: sticky;
+  bottom: 0;
+  box-shadow: 0 1.25rem 0 var(--sheet);
+}
+.looks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5rem, 1fr));
+  gap: 0.6rem;
+}
+.settings .looks label {
+  position: relative;
+  justify-items: center;
+  font-size: 0.8125rem;
+  text-align: center;
+  cursor: pointer;
+}
+.looks input {
+  position: absolute;
+  opacity: 0;
+}
+.swatch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: 4.5rem;
+  height: 4.5rem;
+  border-radius: 4px;
+}
+.swatch img {
+  width: 100%;
+  height: 100%;
+}
+.looks input:checked + .swatch {
+  box-shadow: 0 0 0 3px var(--sheet), 0 0 0 6px var(--action);
+}
+.looks input:focus-visible + .swatch {
+  outline: 2px solid var(--ink);
+  outline-offset: 7px;
 }
 .settings label:not(.switch) {
   display: grid;
@@ -751,6 +811,7 @@ button[aria-pressed='true'] {
 /* Puzzles */
 .puzzle-menu,
 .stats-page {
+  grid-template-columns: minmax(0, 1fr);
   max-width: 1040px;
   margin: 0 auto;
   padding-top: 1.5rem;
@@ -856,7 +917,7 @@ button[aria-pressed='true'] {
 /* Stats */
 .tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(17rem, 45%), 1fr));
   gap: 0.75rem;
   margin: 0;
 }
@@ -981,6 +1042,97 @@ button[aria-pressed='true'] {
   border-radius: 0 4px 4px 0;
   background: #7fa3ec;
 }
+.table-scroll {
+  overflow-x: auto;
+  margin-top: 0.5rem;
+}
+.cost {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.cost .track {
+  flex: 1;
+  min-width: 4rem;
+}
+th.wide {
+  text-align: left;
+}
+@media (min-width: 700px) {
+  td.wide {
+    width: 40%;
+  }
+}
+.key {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.4rem;
+  font-size: 0.875rem;
+  color: var(--ink-soft);
+}
+.key i {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 2px;
+}
+.key .allowed {
+  margin-left: 0.9rem;
+}
+i.missed {
+  background: #7fa3ec;
+}
+i.allowed {
+  background: #d9822b;
+}
+.ideas {
+  margin-top: 0.4rem;
+}
+.ideas li {
+  border-bottom: 1px solid var(--rule);
+}
+.ideas summary {
+  display: grid;
+  grid-template-columns: 13rem minmax(0, 1fr) 11rem;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  padding: 0.55rem 0;
+  cursor: pointer;
+}
+.ideas summary:hover {
+  background: var(--sheet);
+}
+.ideas small {
+  text-align: right;
+}
+.ideas small::after {
+  content: ' ▾';
+}
+.ideas details p {
+  margin: 0 0 0.6rem;
+}
+.stack {
+  display: flex;
+  gap: 2px;
+  height: 0.75rem;
+}
+.stack i:last-child {
+  border-radius: 0 4px 4px 0;
+}
+.moments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+}
+@media (max-width: 700px) {
+  .ideas summary {
+    grid-template-columns: 1fr auto;
+  }
+  .stack {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
 .label-counts {
   display: flex;
   flex-wrap: wrap;
@@ -1029,7 +1181,7 @@ th:first-child {
 .brilliants li {
   width: 11rem;
 }
-.brilliants coords {
+.no-coordinates coords {
   display: none;
 }
 .brilliants a {
@@ -1107,7 +1259,7 @@ th:first-child {
 
 /* Chessground board */
 cg-board {
-  background: conic-gradient(#6b80ad 25%, #d9dfeb 0 50%, #6b80ad 0 75%, #d9dfeb 0) 0 0 / 25% 25%;
+  background: var(--board-background);
 }
 cg-board square.last-move {
   background: rgb(238 111 143 / 0.4);
@@ -1141,8 +1293,8 @@ cg-board square.check {
 }
 .cg-wrap coords {
   font: 600 0.6875rem 'Archivo Variable', sans-serif;
-  color: #1b2130;
-  opacity: 0.8;
+  color: var(--coordinates);
+  opacity: 0.85;
 }
 .cg-wrap coords coord {
   color: inherit;

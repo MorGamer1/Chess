@@ -5,6 +5,7 @@ import type { Key } from '@lichess-org/chessground/types';
 import { Chess } from 'chess.js';
 import { useEffect, useRef } from 'react';
 import type { Color, Label } from '../analysis/types';
+import { useSettings } from '../data/settings';
 import { badgeSvg } from './Badge';
 
 type BoardProps = {
@@ -28,6 +29,7 @@ const squares = (uci: string): [Key, Key] => [uci.slice(0, 2) as Key, uci.slice(
 
 /** Wraps Chessground, the board Lichess uses, in a React component. */
 export function Board({ fen, lastMove, label, arrow, threat, hint, viewOnly = false, orientation, onMove, resets = 0 }: BoardProps) {
+  const { coordinates, dots, animation } = useSettings();
   const element = useRef<HTMLDivElement>(null);
   const board = useRef<Api | null>(null);
   const move = useRef(onMove);
@@ -35,7 +37,6 @@ export function Board({ fen, lastMove, label, arrow, threat, hint, viewOnly = fa
 
   useEffect(() => {
     board.current = Chessground(element.current!, {
-      animation: { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 180 },
       drawable: { brushes: {
           best: { key: 'best', color: '#5fae4b', opacity: 0.9, lineWidth: 11 },
           threat: { key: 'threat', color: '#d8433f', opacity: 0.85, lineWidth: 11 },
@@ -71,7 +72,7 @@ export function Board({ fen, lastMove, label, arrow, threat, hint, viewOnly = fa
     board.current!.set({
       fen,
       viewOnly,
-      coordinates: !viewOnly,
+      animation: { enabled: animation && !matchMedia('(prefers-reduced-motion: reduce)').matches, duration: 180 },
       orientation: orientation === 'w' ? 'white' : 'black',
       turnColor: turn,
       check: chess.inCheck(),
@@ -83,6 +84,7 @@ export function Board({ fen, lastMove, label, arrow, threat, hint, viewOnly = fa
         free: false,
         color: turn,
         dests,
+        showDests: dots,
         events: {
           after: (from, to) => {
             const played = legal.find(item => item.from === from && item.to === to); // promotes to a queen first
@@ -94,7 +96,7 @@ export function Board({ fen, lastMove, label, arrow, threat, hint, viewOnly = fa
       },
       drawable: { autoShapes: shapes },
     });
-  }, [fen, lastMove, label, arrow, threat, hint, viewOnly, orientation, resets]);
+  }, [fen, lastMove, label, arrow, threat, hint, viewOnly, orientation, resets, dots, animation]);
 
-  return <div className="board" ref={element} />;
+  return <div className={coordinates && !viewOnly ? 'board' : 'board no-coordinates'} ref={element} />;
 }

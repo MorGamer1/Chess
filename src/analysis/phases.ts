@@ -21,6 +21,19 @@ export function phasesOf(game: Game): Phase[] {
   });
 }
 
+export const STAGES = ['Opening', 'Early middlegame', 'Late middlegame', 'Endgame'] as const;
+export type Stage = (typeof STAGES)[number];
+
+/** Like the phases, with the middlegame split when ten or fewer pieces are left. */
+export function stagesOf(game: Game): Stage[] {
+  return phasesOf(game).map((phase, i) => {
+    if (phase === 'opening') return 'Opening';
+    if (phase === 'endgame') return 'Endgame';
+    const pieces = game.plies[i]!.fenBefore.split(' ')[0]!.replace(/[^nbrq]/gi, '').length;
+    return pieces > 10 ? 'Early middlegame' : 'Late middlegame';
+  });
+}
+
 export function average(values: number[]): number | null {
   return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
 }
