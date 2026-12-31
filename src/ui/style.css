@@ -910,6 +910,37 @@ button[aria-pressed='true'] {
 .solution-line {
   font-weight: 700;
 }
+/* A move set up during the opponent's turn, in the red Chess.com and Lichess players know. */
+cg-board square.current-premove {
+  background: rgb(196 64 52 / 62%);
+}
+.why {
+  display: grid;
+  gap: 1.1rem;
+}
+.why section {
+  padding: 0.9rem 1rem;
+  background: var(--sheet);
+}
+.why h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.why ul {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0.5rem 0 0;
+  padding-left: 1.1rem;
+  list-style: disc;
+}
+.why-line p {
+  font-size: 0.9375rem;
+  color: var(--ink-soft);
+  margin-bottom: 0.5rem;
+}
+.why-line b {
+  color: var(--ink);
+}
 .lesson {
   padding: 0.9rem 1rem;
   background: var(--sheet);

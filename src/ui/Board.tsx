@@ -16,9 +16,15 @@ type BoardProps = {
   arrow?: string;
   /** What the opponent threatens, as a red arrow. */
   threat?: string;
+  /** More arrows: yours in green and the opponent's in red. */
+  marks?: { from: string; to: string; isThreat: boolean }[];
   /** A square to point at, as a hint. */
   hint?: string;
   viewOnly?: boolean;
+  /** Only this side's pieces can be moved. Without it, both can, in turn. */
+  player?: Color;
+  /** Lets the player set up a move during the opponent's turn. It's played if it is legal by then. */
+  canPremove?: boolean;
   orientation: Color;
   onMove?: (uci: string) => void;
   /** Change this number to put the pieces back after a move that wasn't accepted. */
@@ -28,7 +34,7 @@ type BoardProps = {
 const squares = (uci: string): [Key, Key] => [uci.slice(0, 2) as Key, uci.slice(2, 4) as Key];
 
 /** Wraps Chessground, the board Lichess uses, in a React component. */
-export function Board({ fen, lastMove, label, arrow, threat, hint, viewOnly = false, orientation, onMove, resets = 0 }: BoardProps) {
+export function Board({ fen, lastMove, label, arrow, threat, marks, hint, viewOnly = false, player, canPremove = false, orientation, onMove, resets = 0 }: BoardProps) {
   const { coordinates, dots, animation } = useSettings();
   const element = useRef<HTMLDivElement>(null);
   const board = useRef<Api | null>(null);
@@ -62,6 +68,9 @@ export function Board({ fen, lastMove, label, arrow, threat, hint, viewOnly = fa
       const [orig, dest] = squares(threat);
       shapes.push({ orig, dest, brush: 'threat' });
     }
+    for (const { from, to, isThreat } of marks ?? []) {
+      shapes.push({ orig: from as Key, dest: to as Key, brush: isThreat ? 'threat' : 'best' });
+    }
     if (hint) shapes.push({ orig: hint as Key, brush: 'hint' });
     if (lastMove && label) {
       // The badge sits on the top right corner of the square.
@@ -82,7 +91,7 @@ export function Board({ fen, lastMove, label, arrow, threat, hint, viewOnly = fa
       },
       movable: {
         free: false,
-        color: turn,
+        color: player ? (player === 'w' ? 'white' : 'black') : turn,
         dests,
         showDests: dots,
         events: {
@@ -94,9 +103,14 @@ export function Board({ fen, lastMove, label, arrow, threat, hint, viewOnly = fa
           },
         },
       },
+      premovable: { enabled: canPremove, showDests: dots },
       drawable: { autoShapes: shapes },
     });
-  }, [fen, lastMove, label, arrow, threat, hint, viewOnly, orientation, resets, dots, animation]);
+    if (player === chess.turn()) board.current!.playPremove();
+    else if (!canPremove) board.current!.cancelPremove();
+    // The marks are a new list each time, so their text is compared instead.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fen, lastMove, label, arrow, threat, JSON.stringify(marks), hint, viewOnly, player, canPremove, orientation, resets, dots, animation]);
 
   return <div className={coordinates && !viewOnly ? 'board' : 'board no-coordinates'} ref={element} />;
 }

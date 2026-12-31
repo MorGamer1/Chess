@@ -1,6 +1,6 @@
 import { Chess } from 'chess.js';
 import { chanceFor } from '../analysis/score';
-import type { Color } from '../analysis/types';
+import type { Color, EngineLine, PositionEval } from '../analysis/types';
 import { parseGame } from '../chess/game';
 import { db, PASTED, type SavedGame } from './db';
 import { savedReview } from './runReview';
@@ -15,7 +15,16 @@ export type Puzzle = {
   rating?: number;
   themes: string[];
   /** Set for puzzles made from your own games. */
-  from?: { gameId: string; ply: number; played: string; note: string; opponent: string };
+  from?: {
+    gameId: string;
+    ply: number;
+    played: { san: string; uci: string };
+    opponent: string;
+    /** The engine's whole line, of which the solution is the first move. */
+    best: EngineLine;
+    /** The position after the move from the game. */
+    after: PositionEval;
+  };
   /** True when another move may be just as good, so the engine has to judge. */
   isOpen?: boolean;
 };
@@ -109,9 +118,10 @@ export async function mistakePuzzles(source: { game: SavedGame } | { owner: stri
         from: {
           gameId: saved.id,
           ply: i + 1,
-          played: ply.san,
-          note: move.note,
+          played: { san: ply.san, uci: ply.uci },
           opponent: ply.color === 'w' ? saved.black.name : saved.white.name,
+          best,
+          after: review.evals[i + 1]!,
         },
       });
     });

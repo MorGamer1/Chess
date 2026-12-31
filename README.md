@@ -8,7 +8,7 @@ Free game review for your Chess.com games. Type a username, pick a finished game
 - **Per game:** accuracy by phase, time spent on each move, and a rough rating you played like.
 - **Stats:** which stage of the game costs you the most points, which ideas you miss or allow (forks, pins, mates, free pieces), accuracy over time, by colour, time control and time left, plus your openings and brilliant moves.
 - **Your board:** 10 boards and 12 piece sets, in Settings.
-- **Puzzles:** retry your own mistakes, or practise 20 themes from Lichess's collection, each with a short lesson. They follow your level.
+- **Puzzles:** retry your own mistakes, or practise 20 themes from Lichess's collection, each with a short lesson. They follow your level. "Why is it good?" explains the move and plays the line, your own move and the threat on the board. You can premove while the opponent answers.
 - **Lines:** click any move in an engine line to play the line on the board from there.
 - **Try your own ideas:** move a piece in any position and Stockfish answers live. Pawns promote to a queen.
 - **Export:** download the game as PGN with evaluations, labels and better lines.

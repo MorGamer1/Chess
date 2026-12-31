@@ -6,7 +6,7 @@ import { whiteChance } from './score';
 import type { Game, PositionEval, Review } from './types';
 
 /** Raise this when the labelling rules change. Saved games are relabelled. */
-export const REVIEW_VERSION = 2;
+export const REVIEW_VERSION = 3;
 
 const DEFAULT_RATING = 1500;
 

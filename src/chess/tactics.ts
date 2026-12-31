@@ -34,12 +34,12 @@ export function materialSwing(fen: string, line: string[], color: Color, limit =
   return settled;
 }
 
-/** 9 becomes "a queen", 2 becomes "a rook for a minor piece". */
+/** 9 becomes "a queen", 5 becomes "a rook". */
 export function nameMaterial(pawns: number): string {
   if (pawns >= 8) return 'a queen';
   if (pawns >= 5) return 'a rook';
   if (pawns >= 3) return 'a piece';
-  if (pawns === 2) return 'the exchange or two pawns';
+  if (pawns === 2) return 'the value of two pawns';
   return 'a pawn';
 }
 

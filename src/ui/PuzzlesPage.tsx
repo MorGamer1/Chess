@@ -1,12 +1,17 @@
 import { Chess } from 'chess.js';
 import { useEffect, useRef, useState } from 'react';
 import { describeIdea, toSan } from '../analysis/explain';
+import { fenAfter, whyBad } from '../analysis/why';
+import { targetsOf } from '../chess/purpose';
+import { passMove } from '../chess/tactics';
 import type { Color } from '../analysis/types';
 import { db, type Attempt } from '../data/db';
 import { checkMove, loadTheme, mistakePuzzles, nextLevel, pickPuzzle, THEMES, type Puzzle } from '../data/puzzles';
 import { useSettings } from '../data/settings';
 import { isNearlyBest } from '../engine/judge';
 import { Board } from './Board';
+import { useLiveEngine } from './useLiveEngine';
+import { WhyPanel, type LineView } from './WhyPanel';
 import { playCorrect, playMove, playWrong, speak } from './sound';
 
 const LEVEL_KEY = 'puzzle-level';
@@ -172,6 +177,9 @@ function PuzzleBoard({ puzzle, lesson, attemptSet, onNext }: PuzzleBoardProps) {
   const [hints, setHints] = useState(0);
   const [resets, setResets] = useState(0);
   const [error, setError] = useState('');
+  const [isExplained, setIsExplained] = useState(false);
+  const [view, setView] = useState<LineView | null>(null);
+  const [wrongMove, setWrongMove] = useState<{ fen: string; uci: string; isAsked: boolean }>();
   const [change, setChange] = useState<{ from: number; to: number }>();
   // Only the first try counts for your level.
   const isRecorded = useRef(false);
@@ -206,9 +214,36 @@ function PuzzleBoard({ puzzle, lesson, attemptSet, onNext }: PuzzleBoardProps) {
       return;
     }
     if (step % 2 === 0 && status !== 'shown') return;
-    const timer = setTimeout(() => setPlayed(list => [...list, puzzle.solution[list.length]!]), 650);
+    const timer = setTimeout(() => setPlayed(list => [...list, puzzle.solution[list.length]!]), 800);
     return () => clearTimeout(timer);
   }, [isSetUp, step, status, puzzle]);
+
+  // A line of the explanation takes the board over from the puzzle.
+  useEffect(() => {
+    if (!view?.isPlaying) return;
+    const timer = setTimeout(() => {
+      const next = view.step + 1;
+      setView({ ...view, step: next, isPlaying: next < view.line.length });
+    }, view.step === 0 ? 700 : 1100);
+    return () => clearTimeout(timer);
+  }, [view]);
+
+  const viewSan = view && view.step > 0 ? toSan(view.fen, view.line, view.step).at(-1) : undefined;
+  useEffect(() => {
+    if (viewSan) playMove(viewSan);
+  }, [view?.name, view?.step, viewSan]);
+
+  // The engine looks for the threat, or for the answer to a wrong move.
+  const passed = isExplained ? passMove(startFen) : null;
+  const wrongFen = wrongMove?.isAsked ? fenAfter(wrongMove.fen, [wrongMove.uci]) : null;
+  const searched = passed ?? wrongFen;
+  const live = useLiveEngine(
+    searched && !new Chess(searched).isGameOver()
+      ? { startFen: searched, moves: [], turn: searched.split(' ')[1] as Color }
+      : null,
+    16,
+  );
+  const answer = live.result && live.result.depth >= 10 ? live.result : undefined;
 
   const lastSan = sans.at(-1);
   useEffect(() => {
@@ -233,6 +268,7 @@ function PuzzleBoard({ puzzle, lesson, attemptSet, onNext }: PuzzleBoardProps) {
   function accept(uci: string) {
     const next = [...played, uci];
     setPlayed(next);
+    setWrongMove(undefined);
     if (next.length >= puzzle.solution.length || uci !== puzzle.solution[step]) {
       setStatus('solved');
       record(true);
@@ -240,7 +276,8 @@ function PuzzleBoard({ puzzle, lesson, attemptSet, onNext }: PuzzleBoardProps) {
     } else setStatus('playing');
   }
 
-  function reject() {
+  function reject(uci: string) {
+    setWrongMove({ fen, uci, isAsked: false });
     setStatus('wrong');
     setResets(count => count + 1);
     record(false);
@@ -251,11 +288,11 @@ function PuzzleBoard({ puzzle, lesson, attemptSet, onNext }: PuzzleBoardProps) {
     if (!isYourTurn || isFinished || status === 'checking') return setResets(count => count + 1);
     const result = checkMove(puzzle, step, fen, uci);
     if (result === 'right') return accept(uci);
-    if (result === 'wrong') return reject();
+    if (result === 'wrong') return reject(uci);
     setStatus('checking');
     try {
       if (await isNearlyBest(fen, uci)) accept(uci);
-      else reject();
+      else reject(uci);
     } catch (problem) {
       setStatus('playing');
       setResets(count => count + 1);
@@ -265,12 +302,14 @@ function PuzzleBoard({ puzzle, lesson, attemptSet, onNext }: PuzzleBoardProps) {
 
   function showSolution() {
     record(false);
+    setWrongMove(undefined);
     setStatus('shown');
   }
 
   const idea = isFinished ? describeIdea(startFen, puzzle.solution) : '';
   useEffect(() => speak(idea), [idea]);
 
+  const shownFen = view ? fenAfter(view.fen, view.line.slice(0, view.step)) : fen;
   const wanted = puzzle.solution[step];
   const names = THEMES.filter(theme => puzzle.themes.includes(theme.id)).map(theme => theme.name.toLowerCase());
   const player = color === 'w' ? 'White' : 'Black';
@@ -278,11 +317,15 @@ function PuzzleBoard({ puzzle, lesson, attemptSet, onNext }: PuzzleBoardProps) {
   return (
     <div className="puzzle">
       <Board
-        fen={fen}
+        fen={shownFen}
         orientation={color}
-        lastMove={line.at(-1)}
+        lastMove={view ? view.line[view.step - 1] : line.at(-1)}
+        threat={view?.name === 'threat' && view.step === 0 ? view.line[0] : undefined}
+        marks={view ? marksOf(view, color) : undefined}
         hint={hints > 0 && !isFinished && isYourTurn ? wanted?.slice(0, 2) : undefined}
         arrow={hints > 1 && !isFinished && isYourTurn ? wanted : undefined}
+        player={color}
+        canPremove={isSetUp && !isYourTurn && !isFinished}
         onMove={uci => void play(uci)}
         resets={resets}
       />
@@ -303,14 +346,14 @@ function PuzzleBoard({ puzzle, lesson, attemptSet, onNext }: PuzzleBoardProps) {
           </h2>
           {puzzle.from && !isFinished && (
             <p>
-              From your game against {puzzle.from.opponent}. You played {puzzle.from.played}.
+              From your game against {puzzle.from.opponent}. You played {puzzle.from.played.san}.
             </p>
           )}
           {isFinished && (
             <>
               <p className="solution-line">{toSan(startFen, puzzle.solution, 12).join(' ')}</p>
-              {idea && <p>{idea}</p>}
-              {puzzle.from && <p>In the game you played {puzzle.from.played}. {puzzle.from.note}</p>}
+              {idea && !isExplained && <p>{idea}</p>}
+              {puzzle.from && <p>In the game you played {puzzle.from.played.san}.</p>}
               {names.length > 0 && <p>Themes: {names.join(', ')}.</p>}
               {change && (
                 <p>
@@ -319,13 +362,37 @@ function PuzzleBoard({ puzzle, lesson, attemptSet, onNext }: PuzzleBoardProps) {
               )}
             </>
           )}
-          {error && <p className="error">{error}</p>}
+          {wrongMove && status === 'wrong' && (
+            <p>
+              {!wrongMove.isAsked ? (
+                <button onClick={() => setWrongMove({ ...wrongMove, isAsked: true })}>
+                  Why not {toSan(wrongMove.fen, [wrongMove.uci], 1)[0]}?
+                </button>
+              ) : wrongFen && new Chess(wrongFen).isGameOver() ? (
+                'The game ends in a draw after that.'
+              ) : answer ? (
+                whyBad(wrongMove.fen, wrongMove.uci, answer, puzzle.from?.best.score)
+              ) : (
+                'Looking for the answer to that move…'
+              )}
+            </p>
+          )}
+          {(error || live.error) && <p className="error">{error || live.error}</p>}
         </div>
         <div className="coach-buttons">
           {isFinished ? (
             <>
               <button className="primary" onClick={onNext}>
                 Next puzzle
+              </button>
+              <button
+                aria-expanded={isExplained}
+                onClick={() => {
+                  setIsExplained(!isExplained);
+                  setView(null);
+                }}
+              >
+                Why is it good?
               </button>
               {puzzle.from && <a href={`#/game/${encodeURIComponent(puzzle.from.gameId)}/${puzzle.from.ply}`}>See it in the game</a>}
             </>
@@ -338,7 +405,17 @@ function PuzzleBoard({ puzzle, lesson, attemptSet, onNext }: PuzzleBoardProps) {
             </>
           )}
         </div>
-        {lesson && (
+        {isExplained && (
+          <WhyPanel
+            fen={startFen}
+            best={puzzle.from?.best ?? { pv: puzzle.solution }}
+            played={puzzle.from && { uci: puzzle.from.played.uci, after: puzzle.from.after }}
+            threat={passed ? answer?.lines[0] : undefined}
+            view={view}
+            onView={setView}
+          />
+        )}
+        {lesson && !isExplained && (
           <aside className="lesson">
             <h3>How to spot it</h3>
             <p>{lesson}</p>
@@ -347,4 +424,13 @@ function PuzzleBoard({ puzzle, lesson, attemptSet, onNext }: PuzzleBoardProps) {
       </div>
     </div>
   );
+}
+
+/** Arrows from the piece that just moved to the pieces it goes after. */
+function marksOf({ fen, line, step }: LineView, you: Color) {
+  const move = line[step - 1];
+  if (!move) return [];
+  const before = fenAfter(fen, line.slice(0, step - 1));
+  const isThreat = before.split(' ')[1] !== you;
+  return targetsOf(before, move).map(to => ({ from: move.slice(2, 4), to, isThreat }));
 }

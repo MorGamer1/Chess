@@ -1,5 +1,6 @@
 import { Chess } from 'chess.js';
 import { PIECE_NAME } from '../chess/exchange';
+import { purposesOf } from '../chess/purpose';
 import { findFork, materialSwing, nameMaterial } from '../chess/tactics';
 import { chanceFor } from './score';
 import type { Label, Ply, PositionEval } from './types';
@@ -18,7 +19,7 @@ export function toSan(fen: string, moves: string[], limit = 8): string[] {
   return result;
 }
 
-function standing(chance: number) {
+export function standing(chance: number) {
   if (chance >= 0.9) return 'completely winning';
   if (chance > 0.65) return 'clearly better';
   if (chance > 0.55) return 'slightly better';
@@ -28,7 +29,7 @@ function standing(chance: number) {
   return 'losing';
 }
 
-const joinNames = (names: string[]) => `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+export const joinNames = (names: string[]) => `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 
 /** What a sound move is for, in one sentence, or '' when nothing stands out. */
 export function describeIdea(fen: string, line: string[]): string {
@@ -48,6 +49,11 @@ export function describeIdea(fen: string, line: string[]): string {
   if (move.san.startsWith('O-O')) return `${move.san} brings the king to safety and a rook into play.`;
   if (move.promotion) return `${move.san} promotes the pawn.`;
   if (gain === 1) return `${move.san} wins a pawn.`;
+  if (move.captured && line[1]?.slice(2, 4) === move.to) {
+    return move.captured === move.piece
+      ? `${move.san} trades ${PIECE_NAME[move.piece]}s.`
+      : `${move.san} takes the ${PIECE_NAME[move.captured]}, and ${move.color === 'w' ? 'Black' : 'White'} takes back.`;
+  }
   if (move.captured) return `${move.san} takes the ${PIECE_NAME[move.captured]}.`;
   const isHomeRank = move.from[1] === (move.color === 'w' ? '1' : '8');
   if ((move.piece === 'n' || move.piece === 'b') && isHomeRank && Number(fen.split(' ')[5]) <= 15) {
@@ -56,6 +62,8 @@ export function describeIdea(fen: string, line: string[]): string {
   if (move.piece === 'p' && /[de][45]/.test(move.to) && Number(fen.split(' ')[5]) <= 12) {
     return `${move.san} claims space in the centre.`;
   }
+  const [purpose] = purposesOf(fen, uci);
+  if (purpose) return `${move.san} ${purpose.text}.`;
   if (move.san.endsWith('+')) return `${move.san} gives check.`;
   return '';
 }

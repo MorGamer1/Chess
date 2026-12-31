@@ -1,6 +1,6 @@
 {
   "name": "chess-review",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Free game review for your Chess.com games, powered by Stockfish in the browser",
   "license": "GPL-3.0-or-later",
   "private": true,
