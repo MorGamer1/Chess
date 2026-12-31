@@ -1,11 +1,10 @@
 name: Test and publish
 
+# Runs only when someone presses "Run workflow" in the Actions tab.
 on:
-  pull_request:
-  push:
-    branches: [main]
+  workflow_dispatch:
 
-# A newer push replaces the run before it, to save build minutes.
+# A newer run replaces the one before it.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
