@@ -11,7 +11,7 @@ Keys: `←` `→` step through the moves, `Home` `End` jump, `F` flips the board
 
 ## Run it on a server (Docker or Portainer)
 
-Use `docker-compose.yml` as a stack, then open `http://SERVER-IP:8086`. The image is published on GitHub each time `main` changes. This repository is private, so Portainer needs a GitHub token that can read packages.
+Use `docker-compose.yml` as a stack, then open `http://SERVER-IP:8086`. The image is published on GitHub each time `main` changes. If Portainer isn't allowed to download it, open the package's settings on GitHub and make it public, or give Portainer a GitHub token that can read packages.
 
 Stockfish runs in the browser, so the server does very little. It serves the page and passes two kinds of requests on to Chess.com. There is no login, so don't open the port to the internet without one in front.
 

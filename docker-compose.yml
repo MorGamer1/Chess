@@ -1,7 +1,7 @@
 # Stack for Portainer. Opens at http://SERVER-IP:8086
 services:
   chess-review:
-    image: ghcr.io/morgamer1/chess-review:latest
+    image: ghcr.io/morgamer1/chess:latest
     # To build it on the server instead, remove the line above and use:
     # build: .
     container_name: chess-review
