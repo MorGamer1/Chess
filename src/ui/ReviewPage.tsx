@@ -1,30 +1,44 @@
 import { Chess } from 'chess.js';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { formatSeconds, timeSpent } from '../analysis/clock';
 import { exportPgn, numberMoves } from '../analysis/exportPgn';
 import { toSan } from '../analysis/explain';
+import { keyMovesOf } from '../analysis/keyMoves';
 import { LABELS } from '../analysis/labels';
 import { formatScore, whiteChance } from '../analysis/score';
 import type { Color, Game, PositionEval, Score } from '../analysis/types';
-import type { SavedGame } from '../data/db';
-import { DEPTHS, settings } from '../data/settings';
+import { passMove } from '../chess/tactics';
+import { PASTED, type SavedGame } from '../data/db';
+import { DEPTHS, useSettings } from '../data/settings';
 import { Badge } from './Badge';
 import { Board } from './Board';
 import { EvalGraph } from './EvalGraph';
 import { MoveSheet } from './MoveSheet';
+import { playMove, speak } from './sound';
 import { Summary } from './Summary';
+import { TimeGraph } from './TimeGraph';
 import { useLiveEngine } from './useLiveEngine';
 import { useReview } from './useReview';
 
 const CAN_IMPROVE = new Set(['good', 'tricky', 'inaccuracy', 'mistake', 'miss', 'blunder']);
 
 /** Moves tried out on the board, starting from a position of the game. */
-type Tryout = { from: number; moves: string[] };
+type Tryout = {
+  from: number;
+  moves: string[];
+  /** Moves still to be played by themselves, to show how a line continues. */
+  upcoming?: string[];
+};
 
-export function ReviewPage({ id }: { id: string }) {
+const STEP_DELAY = 900;
+
+export function ReviewPage({ id, startAt }: { id: string; startAt: number }) {
+  const settings = useSettings();
   const { saved, game, review, evals, progress, error, analyzeAgain } = useReview(id, settings.depth);
-  const [current, setCurrent] = useState(0); // 0 is the start, 1 is after the first move
+  const [current, setCurrent] = useState(startAt); // 0 is the start, 1 is after the first move
   const [tryout, setTryout] = useState<Tryout | null>(null);
   const [flipped, setFlipped] = useState(false);
+  const [showThreat, setShowThreat] = useState(false);
 
   const last = game?.plies.length ?? 0;
   const select = useCallback(
@@ -37,19 +51,30 @@ export function ReviewPage({ id }: { id: string }) {
 
   // Going back inside a tryout takes back its moves before leaving it.
   const back = useCallback(() => {
-    if (tryout && tryout.moves.length > 1) setTryout({ ...tryout, moves: tryout.moves.slice(0, -1) });
+    if (tryout && tryout.moves.length > 1) setTryout({ from: tryout.from, moves: tryout.moves.slice(0, -1) });
     else if (tryout) select(tryout.from);
     else select(current - 1);
   }, [tryout, current, select]);
 
+  const forward = useCallback(() => {
+    if (tryout) setTryout(playUpcoming);
+    else select(current + 1);
+  }, [tryout, current, select]);
+
+  // A line that shows itself plays one move at a time.
+  useEffect(() => {
+    if (!tryout?.upcoming?.length) return;
+    const timer = setTimeout(() => setTryout(playUpcoming), STEP_DELAY);
+    return () => clearTimeout(timer);
+  }, [tryout]);
+
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       if (event.ctrlKey || event.metaKey || event.altKey) return;
-      if ((event.target as HTMLElement).closest('input, select, textarea')) return;
+      if ((event.target as HTMLElement).closest('input, select, textarea, dialog')) return;
       if (event.key === 'ArrowLeft') back();
-      else if (event.key === 'ArrowRight') {
-        if (!tryout) select(current + 1);
-      } else if (event.key === 'Home') select(0);
+      else if (event.key === 'ArrowRight') forward();
+      else if (event.key === 'Home') select(0);
       else if (event.key === 'End') select(last);
       else if (event.key === 'f') setFlipped(value => !value);
       else return;
@@ -57,10 +82,37 @@ export function ReviewPage({ id }: { id: string }) {
     }
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
-  }, [back, select, current, last, tryout]);
+  }, [back, forward, select, last]);
 
   const position = tryout && game ? tryoutPosition(game, tryout) : null;
-  const live = useLiveEngine(position && !position.isOver ? position : null);
+  const ply = game?.plies[current - 1];
+  const move = review?.moves[current - 1];
+  const fen = position?.fen ?? ply?.fenAfter ?? game?.startFen;
+
+  // For the threat, the engine looks at the same position with the turn passed.
+  const passed = showThreat && fen ? passMove(fen) : null;
+  const live = useLiveEngine(
+    passed
+      ? { startFen: passed, moves: [], turn: passed.split(' ')[1] as Color }
+      : position && !position.isOver
+        ? position
+        : null,
+  );
+  const threat = passed ? live.result?.lines[0]?.pv[0] : undefined;
+
+  // A sound for each step, but not for the position the page opens with.
+  const san = position?.san ?? ply?.san;
+  const heardFen = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (heardFen.current && fen && heardFen.current !== fen && san) playMove(san);
+    heardFen.current = fen;
+  }, [fen, san]);
+
+  const note = tryout ? '' : (move?.note ?? '');
+  useEffect(() => speak(note), [note, current]);
+  useEffect(() => () => window.speechSynthesis?.cancel(), []);
+
+  const spent = useMemo(() => (game ? timeSpent(game) : []), [game]);
 
   if (error && !game) {
     return (
@@ -69,19 +121,24 @@ export function ReviewPage({ id }: { id: string }) {
       </p>
     );
   }
-  if (!saved || !game) return <p className="loading">Opening the game…</p>;
+  if (!saved || !game || !fen) return <p className="loading">Opening the game…</p>;
 
-  const ply = game.plies[current - 1];
-  const move = review?.moves[current - 1];
-  const fen = position?.fen ?? ply?.fenAfter ?? game.startFen;
-  const shownEval = position ? (position.isOver ? position.over : live.result) : evals[current];
+  const shownEval = position ? (position.isOver ? position.over : passed ? undefined : live.result) : evals[current];
   const ownerIsBlack = saved.black.name.toLowerCase() === saved.owner;
   const orientation: Color = ownerIsBlack !== flipped ? 'b' : 'w';
   const bestMove = evals[current - 1]?.lines[0]?.pv[0];
+  const me: Color = ownerIsBlack ? 'b' : 'w';
+  const onlyMine = settings.keyMovesOf === 'me' && saved.owner !== PASTED;
+  const keyMoves = review ? keyMovesOf(game, review.moves, onlyMine ? me : undefined) : [];
+  const nextKeyMove = keyMoves.find(index => index + 1 > current);
+  const hasMistakes = review?.moves.some(
+    (item, i) => ['mistake', 'miss', 'blunder'].includes(item.label) && (saved.owner === PASTED || game.plies[i]!.color === me),
+  );
+  const followUp = evals[current]?.lines[0]?.pv ?? [];
   const showBest = !tryout && move !== undefined && CAN_IMPROVE.has(move.label) && bestMove !== ply?.uci;
 
   function play(uci: string) {
-    if (tryout) setTryout({ ...tryout, moves: [...tryout.moves, uci] });
+    if (tryout) setTryout({ from: tryout.from, moves: [...tryout.moves, uci] });
     else if (game!.plies[current]?.uci === uci) select(current + 1);
     else setTryout({ from: current, moves: [uci] });
   }
@@ -109,8 +166,9 @@ export function ReviewPage({ id }: { id: string }) {
             fen={fen}
             orientation={orientation}
             lastMove={position?.lastMove ?? ply?.uci}
-            label={tryout ? undefined : move?.label}
-            arrow={showBest ? bestMove : undefined}
+            label={tryout || !settings.badges ? undefined : move?.label}
+            arrow={showBest && settings.arrows && !showThreat ? bestMove : undefined}
+            threat={threat}
             onMove={play}
           />
         </div>
@@ -122,13 +180,19 @@ export function ReviewPage({ id }: { id: string }) {
           <button onClick={back} aria-label="Previous move" disabled={current === 0 && !tryout}>
             ◀︎
           </button>
-          <button onClick={() => select(current + 1)} aria-label="Next move" disabled={current === last || !!tryout}>
+          <button onClick={forward} aria-label="Next move" disabled={tryout ? !tryout.upcoming?.length : current === last}>
             ▶︎
           </button>
           <button onClick={() => select(last)} aria-label="Last move" disabled={current === last && !tryout}>
             ⏭︎
           </button>
-          <button onClick={() => setFlipped(!flipped)}>Flip board</button>
+          <button onClick={() => select(nextKeyMove! + 1)} disabled={nextKeyMove === undefined}>
+            Next key move
+          </button>
+          <button onClick={() => setShowThreat(!showThreat)} aria-pressed={showThreat}>
+            Threat
+          </button>
+          <button onClick={() => setFlipped(!flipped)}>Flip</button>
         </nav>
       </section>
 
@@ -136,7 +200,7 @@ export function ReviewPage({ id }: { id: string }) {
         <div className="coach" aria-live="polite">
           {tryout && position ? (
             <>
-              <h2>Trying another line</h2>
+              <h2>Another line</h2>
               <p>{position.text}</p>
               <button onClick={() => select(tryout.from)}>Back to the game</button>
               {live.error && <p className="error">{live.error}</p>}
@@ -146,11 +210,29 @@ export function ReviewPage({ id }: { id: string }) {
               <h2>
                 <Badge label={move.label} />
                 {numberMoves([ply.san], ply.moveNumber, ply.color === 'w')} <span>{LABELS[move.label].name}</span>
+                {spent[current - 1] !== undefined && <small>{formatSeconds(spent[current - 1]!)}</small>}
               </h2>
               <p>{move.note}</p>
-              {showBest && bestMove && (
-                <button onClick={() => setTryout({ from: current - 1, moves: [bestMove] })}>Show the best move</button>
-              )}
+              <div className="coach-buttons">
+                {showBest && bestMove && (
+                  <button
+                    onClick={() =>
+                      setTryout({
+                        from: current - 1,
+                        moves: [bestMove],
+                        upcoming: evals[current - 1]!.lines[0]!.pv.slice(1, 5),
+                      })
+                    }
+                  >
+                    Show the best move
+                  </button>
+                )}
+                {move.label !== 'book' && followUp.length > 0 && (
+                  <button onClick={() => setTryout({ from: current, moves: [followUp[0]!], upcoming: followUp.slice(1, 5) })}>
+                    Show what follows
+                  </button>
+                )}
+              </div>
             </>
           ) : error ? (
             <>
@@ -163,6 +245,11 @@ export function ReviewPage({ id }: { id: string }) {
             <>
               <h2>{review.opening ?? 'Ready'}</h2>
               <p>Step through the moves with the arrow keys, or move a piece to try your own idea.</p>
+              {nextKeyMove !== undefined && (
+                <button className="primary" onClick={() => select(nextKeyMove + 1)}>
+                  Go to the first key move
+                </button>
+              )}
             </>
           ) : (
             <>
@@ -172,17 +259,35 @@ export function ReviewPage({ id }: { id: string }) {
             </>
           )}
         </div>
-        <EngineLines fen={fen} result={shownEval} waiting={!!tryout && !position?.isOver} />
+        {showThreat ? (
+          <p className="engine-lines threat">
+            {passed
+              ? threat
+                ? `Threat: ${numberMoves(toSan(passed, live.result!.lines[0]!.pv, 5), Number(passed.split(' ')[5]), passed.split(' ')[1] === 'w')}`
+                : 'Looking for the threat…'
+              : 'No threat to show here: the king is in check or the game is over.'}
+          </p>
+        ) : (
+          <EngineLines fen={fen} result={shownEval} waiting={!!tryout && !position?.isOver} />
+        )}
         <EvalGraph game={game} evals={evals} moves={review?.moves} current={current} onSelect={select} />
-        <MoveSheet game={game} moves={review?.moves} current={tryout ? tryout.from : current} onSelect={select} />
+        <MoveSheet game={game} moves={review?.moves} spent={spent} current={tryout ? tryout.from : current} onSelect={select} />
       </section>
 
       <aside className="summary-side">
         {review ? (
           <>
             <Summary saved={saved} game={game} review={review} onSelect={select} />
+            {spent.some(seconds => seconds !== undefined) && (
+              <TimeGraph game={game} spent={spent} current={current} onSelect={select} />
+            )}
             <div className="actions">
-              <button className="primary" onClick={download}>
+              {hasMistakes && (
+                <a className="button primary" href={`#/puzzles/game/${encodeURIComponent(id)}`}>
+                  Retry {saved.owner === PASTED ? 'the' : 'your'} mistakes
+                </a>
+              )}
+              <button onClick={download}>
                 Download reviewed PGN
               </button>
               {saved.url?.startsWith('https://') && <a href={saved.url}>Open on Chess.com</a>}
@@ -195,6 +300,13 @@ export function ReviewPage({ id }: { id: string }) {
       </aside>
     </div>
   );
+}
+
+/** Moves the next waiting move of a line onto the board. */
+function playUpcoming(tryout: Tryout | null): Tryout | null {
+  if (!tryout?.upcoming?.length) return tryout;
+  const [next, ...upcoming] = tryout.upcoming;
+  return { from: tryout.from, moves: [...tryout.moves, next!], upcoming };
 }
 
 function tryoutPosition(game: Game, tryout: Tryout) {
@@ -212,6 +324,7 @@ function tryoutPosition(game: Game, tryout: Tryout) {
     turn: chess.turn(),
     fen: chess.fen(),
     lastMove: tryout.moves.at(-1),
+    san: sans.at(-1),
     text: numberMoves(sans, number, whiteFirst),
     isOver,
     over,
@@ -281,10 +394,7 @@ function DepthPicker({ depth, onPick }: { depth: number; onPick: (depth: number)
       </select>
       {chosen !== depth && (
         <button
-          onClick={() => {
-            settings.depth = chosen;
-            onPick(chosen);
-          }}
+          onClick={() => onPick(chosen)}
         >
           Analyse again
         </button>

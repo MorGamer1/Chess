@@ -4,6 +4,10 @@ Free game review for your Chess.com games. Type a username, pick a finished game
 
 - **Games:** downloaded from Chess.com's public API and kept in your browser. You can also paste a PGN.
 - **Review:** accuracy for both players, an evaluation graph, a label and a short note for each move, and the engine's best lines.
+- **Coach:** what a move wins, loses or attacks, how the line continues, what the opponent threatens, and a button that jumps to the next key move. It can read its notes aloud.
+- **Per game:** accuracy by phase, time spent on each move, and a rough rating you played like.
+- **Stats:** accuracy over time, by phase, colour, time control and time left, plus your openings and brilliant moves.
+- **Puzzles:** retry your own mistakes, or practise 20 themes from Lichess's collection, each with a short lesson. They follow your level.
 - **Try your own ideas:** move a piece in any position and Stockfish answers live. Pawns promote to a queen.
 - **Export:** download the game as PGN with evaluations, labels and better lines.
 
@@ -32,7 +36,7 @@ npm test        # checks the rules, some of them with the real Stockfish
 | `src/chess` | Reading PGN, opening names, counting material |
 | `src/engine` | Talking to Stockfish, sharing a game between several engines |
 | `src/analysis` | Turning engine scores into labels, notes and accuracy |
-| `src/data` | Chess.com downloads and browser storage |
+| `src/data` | Chess.com downloads, puzzles, stats, settings and browser storage |
 | `src/ui` | The React interface |
 
 ## How moves are labelled
@@ -62,10 +66,12 @@ Brilliant, great and tricky are a little more generous below a rating of 1400. I
 
 Accuracy uses the [formula Lichess publishes](https://lichess.org/page/accuracy), so it differs from the number on Chess.com.
 
+"Played like" was measured on 41 blitz and rapid games. One game says little, so your real rating counts for half.
+
 ## Fair play
 
 Only finished games can be reviewed. Using an engine during a game breaks Chess.com's rules.
 
 ## Licence and credits
 
-GPL v3 (see [LICENSE](LICENSE)), as required by [Stockfish](https://stockfishchess.org) and [Chessground](https://github.com/lichess-org/chessground). The browser engine is [Stockfish.js](https://github.com/nmrugg/stockfish.js). Opening names come from [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings) (public domain). If you share the app publicly, share its source code too.
+GPL v3 (see [LICENSE](LICENSE)), as required by [Stockfish](https://stockfishchess.org) and [Chessground](https://github.com/lichess-org/chessground). The browser engine is [Stockfish.js](https://github.com/nmrugg/stockfish.js). Opening names come from [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings) (public domain). Puzzles come from the [Lichess puzzle database](https://database.lichess.org/#puzzles) (CC0), rebuilt with `scripts/update-puzzles.mjs`. The sounds are made by the app itself. If you share the app publicly, share its source code too.

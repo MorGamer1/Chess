@@ -1,16 +1,18 @@
 import { useEffect, useRef } from 'react';
+import { formatSeconds } from '../analysis/clock';
 import type { Game, Ply, ReviewedMove } from '../analysis/types';
 import { Badge } from './Badge';
 
 type MoveSheetProps = {
   game: Game;
   moves?: ReviewedMove[];
+  spent: (number | undefined)[];
   current: number;
   onSelect: (index: number) => void;
 };
 
 /** The moves, laid out like the score sheet players fill in at a tournament. */
-export function MoveSheet({ game, moves, current, onSelect }: MoveSheetProps) {
+export function MoveSheet({ game, moves, spent, current, onSelect }: MoveSheetProps) {
   const sheet = useRef<HTMLDivElement>(null);
 
   // Keep the current move in view by scrolling the sheet, never the page.
@@ -41,6 +43,7 @@ export function MoveSheet({ game, moves, current, onSelect }: MoveSheetProps) {
         onClick={() => onSelect(index + 1)}
       >
         {game.plies[index]!.san}
+        {spent[index] !== undefined && <small>{formatSeconds(spent[index])}</small>}
         {move && <Badge label={move.label} />}
       </button>
     );

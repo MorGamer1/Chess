@@ -20,7 +20,7 @@ server {
     proxy_ssl_verify_depth 4;
     proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
     proxy_set_header Host api.chess.com;
-    proxy_set_header User-Agent "ChessReview/0.1 (${CONTACT})";
+    proxy_set_header User-Agent "ChessReview/0.2 (${CONTACT})";
     proxy_set_header Cookie "";
     proxy_set_header Referer "";
     proxy_hide_header Set-Cookie;

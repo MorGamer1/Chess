@@ -3,13 +3,14 @@ import type { Review } from '../analysis/types';
 import { parseGame } from '../chess/game';
 import { downloadMonth, isUsername, listMonths } from '../data/chesscom';
 import { db, PASTED, type SavedGame } from '../data/db';
-import { settings } from '../data/settings';
+import { reviewMany, useQueue } from '../data/runReview';
+import { changeSettings, getSettings } from '../data/settings';
 
 const PAGE_SIZE = 30;
 
 export function GamesPage() {
-  const [owner, setOwner] = useState(settings.username);
-  const [input, setInput] = useState(settings.username);
+  const [owner, setOwner] = useState(getSettings().username);
+  const [input, setInput] = useState(getSettings().username);
   const [games, setGames] = useState<SavedGame[]>([]);
   const [months, setMonths] = useState<string[]>([]); // not downloaded yet
   const [shown, setShown] = useState(PAGE_SIZE);
@@ -57,7 +58,7 @@ export function GamesPage() {
     event.preventDefault();
     const name = input.trim();
     if (!isUsername(name)) return setError('Type a Chess.com username: letters, numbers, - and _.');
-    settings.username = name;
+    changeSettings({ username: name });
     if (name === owner) void load(name);
     else setOwner(name);
   }
@@ -79,6 +80,12 @@ export function GamesPage() {
     } finally {
       if (current === request.current) setBusy(false);
     }
+  }
+
+  const queue = useQueue();
+  async function reviewNext() {
+    const reviewed = await db.reviewedIds();
+    reviewMany(visible.filter(game => !reviewed.has(game.id)).slice(0, 10));
   }
 
   const timeClasses = [...new Set(games.map(game => game.timeClass))].sort();
@@ -113,6 +120,9 @@ export function GamesPage() {
         <section>
           <div className="section-head">
             <h2>Games of {owner}</h2>
+            <button onClick={reviewNext} disabled={queue.waiting > 0}>
+              {queue.waiting > 0 ? `Reviewing, ${queue.waiting} to go` : 'Review the next 10'}
+            </button>
             {timeClasses.length > 1 && (
               <select aria-label="Time control" value={timeClass} onChange={event => setTimeClass(event.target.value)}>
                 <option value="all">All time controls</option>
@@ -151,6 +161,7 @@ function outcomeOf(game: SavedGame) {
 function GameList({ games, onDelete }: { games: SavedGame[]; onDelete?: (id: string) => void }) {
   const [reviews, setReviews] = useState<Record<string, Review | undefined>>({});
   const ids = games.map(game => game.id).join();
+  const { done } = useQueue(); // a finished review changes the list
 
   useEffect(() => {
     let active = true;
@@ -161,7 +172,7 @@ function GameList({ games, onDelete }: { games: SavedGame[]; onDelete?: (id: str
       active = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ids]);
+  }, [ids, done]);
 
   return (
     <ul className="game-list">

@@ -1,12 +1,8 @@
 import { useEffect, useState } from 'react';
-import { buildReview, REVIEW_VERSION } from '../analysis/review';
 import type { Game, PositionEval, Review } from '../analysis/types';
 import { parseGame } from '../chess/game';
-import { loadOpenings } from '../chess/openings';
 import { db, type SavedGame } from '../data/db';
-import { engineCount } from '../data/settings';
-import { analyzeGame } from '../engine/analyzeGame';
-import { browserTransport } from '../engine/engine';
+import { reviewGame, savedReview, takePriority } from '../data/runReview';
 
 /** Loads a game and its review, and runs the engine when there is none yet. */
 export function useReview(id: string, initialDepth: number) {
@@ -20,6 +16,7 @@ export function useReview(id: string, initialDepth: number) {
 
   useEffect(() => {
     const abort = new AbortController();
+    let release = () => {};
     setError('');
     setPartial([]);
 
@@ -31,22 +28,14 @@ export function useReview(id: string, initialDepth: number) {
       setSaved(found);
       setGame(parsed);
 
-      const book = await loadOpenings();
-      const stored = await db.review(id);
+      const stored = run.force ? undefined : await savedReview(id, parsed);
       if (abort.signal.aborted) return;
-      if (stored && !run.force) {
-        const isCurrent = stored.version === REVIEW_VERSION;
-        const ready = isCurrent ? stored : buildReview(parsed, stored.evals, book, stored.depth);
-        if (!isCurrent) await db.saveReview(id, ready);
-        if (!abort.signal.aborted) setReview(ready);
-        return;
-      }
+      setReview(stored);
+      if (stored) return;
 
-      setReview(undefined);
-      const evals = await analyzeGame(parsed, {
+      release = takePriority();
+      const fresh = await reviewGame(id, parsed, {
         depth: run.depth,
-        engines: engineCount(),
-        createTransport: browserTransport,
         signal: abort.signal,
         onEval: (index, result) =>
           setPartial(list => {
@@ -55,14 +44,14 @@ export function useReview(id: string, initialDepth: number) {
             return copy;
           }),
       });
-      const fresh = buildReview(parsed, evals, book, run.depth);
-      await db.saveReview(id, fresh);
       if (!abort.signal.aborted) setReview(fresh);
     }
 
-    start().catch(problem => {
-      if (!abort.signal.aborted) setError((problem as Error).message);
-    });
+    start()
+      .catch(problem => {
+        if (!abort.signal.aborted) setError((problem as Error).message);
+      })
+      .finally(() => release());
     return () => abort.abort();
   }, [id, run]);
 
