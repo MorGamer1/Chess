@@ -17,6 +17,7 @@ server {
     proxy_pass $chesscom/pub$1;
     proxy_ssl_server_name on;
     proxy_ssl_verify on;
+    proxy_ssl_verify_depth 4;
     proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
     proxy_set_header Host api.chess.com;
     proxy_set_header User-Agent "ChessReview/0.1 (${CONTACT})";
