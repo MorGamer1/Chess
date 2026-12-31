@@ -19,9 +19,15 @@ Keys: `←` `→` step through the moves, `Home` `End` jump, `F` flips the board
 
 Use `docker-compose.yml` as a stack, then open `http://SERVER-IP:8086`. To publish a new image, open Actions on GitHub, choose "Test and publish" and press "Run workflow". If Portainer isn't allowed to download it, open the package's settings on GitHub and make it public, or give Portainer a GitHub token that can read packages.
 
-Stockfish runs in the browser, so the server does very little. It serves the page and passes two kinds of requests on to Chess.com. There is no login, so don't open the port to the internet without one in front.
+Stockfish runs in the browser, so the server does very little. It serves the page, passes two kinds of requests on to Chess.com, and can keep a database. There is no login, so don't open the port to the internet without one in front.
 
-Games and reviews live in the browser you used. Another device starts empty and downloads the games again.
+Games and reviews live in the browser you used.
+
+### Save your analyses on the server
+
+Set `SAVE_GAMES_OF` to your Chess.com username (or several, with commas) and the analyses of those players are also saved on the server, in one SQLite file in the `chess-data` volume. Every device then shows them, and analyses you already have in a browser are sent the next time you open the app there. The games of all other players are never saved on the server.
+
+There are no accounts, so anyone who can open the app can look up a saved player. The server gets each game from Chess.com itself and checks that an analysis fits it, but it can't tell who made the analysis. Puzzle results and settings stay in the browser.
 
 ## Work on the code
 
@@ -40,6 +46,7 @@ npm test        # checks the rules, some of them with the real Stockfish
 | `src/analysis` | Turning engine scores into labels, notes and accuracy |
 | `src/data` | Chess.com downloads, puzzles, stats, settings and browser storage |
 | `src/ui` | The React interface |
+| `server` | The web server: files, Chess.com requests and the database |
 
 ## How moves are labelled
 

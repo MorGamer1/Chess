@@ -5,6 +5,7 @@ import { downloadMonth, isUsername, listMonths } from '../data/chesscom';
 import { db, PASTED, type SavedGame } from '../data/db';
 import { reviewMany, useQueue } from '../data/runReview';
 import { changeSettings, getSettings } from '../data/settings';
+import { useSync } from '../data/sync';
 
 const PAGE_SIZE = 30;
 
@@ -53,6 +54,16 @@ export function GamesPage() {
     if (owner) void load(owner);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [owner]);
+
+  // Analyses from another device may belong to months that aren't loaded yet.
+  const { received } = useSync();
+  useEffect(() => {
+    let active = true;
+    if (received > 0 && owner) void db.gamesOf(owner.toLowerCase()).then(list => active && setGames(list));
+    return () => {
+      active = false;
+    };
+  }, [received, owner]);
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -134,6 +145,7 @@ export function GamesPage() {
               </select>
             )}
           </div>
+          <SavedNote owner={owner} />
           {visible.length === 0 && !error && <p>No finished games of standard chess here yet.</p>}
           <GameList games={visible.slice(0, shown)} />
           {(visible.length > shown || months.length > 0) && (
@@ -145,6 +157,20 @@ export function GamesPage() {
       )}
       <PastedGames />
     </div>
+  );
+}
+
+/** Says where the analyses of this player are kept. */
+function SavedNote({ owner }: { owner: string }) {
+  const { player, isSaved, isBusy, count, error } = useSync();
+  if (player !== owner.toLowerCase()) return null;
+  if (error) return <p className="error">{error} It tries again when you reload the page.</p>;
+  if (!isSaved) return <p className="saved-note">The analyses of this player stay in this browser.</p>;
+  return (
+    <p className="saved-note" role="status">
+      {isBusy ? 'Comparing with the server: ' : ''}
+      {count} {count === 1 ? 'analysis' : 'analyses'} saved on the server, for all your devices.
+    </p>
   );
 }
 
@@ -162,6 +188,7 @@ function GameList({ games, onDelete }: { games: SavedGame[]; onDelete?: (id: str
   const [reviews, setReviews] = useState<Record<string, Review | undefined>>({});
   const ids = games.map(game => game.id).join();
   const { done } = useQueue(); // a finished review changes the list
+  const { received } = useSync(); // and so do reviews from the server
 
   useEffect(() => {
     let active = true;
@@ -172,7 +199,7 @@ function GameList({ games, onDelete }: { games: SavedGame[]; onDelete?: (id: str
       active = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ids, done]);
+  }, [ids, done, received]);
 
   return (
     <ul className="game-list">

@@ -2,3 +2,5 @@ node_modules
 dist
 public/engine
 .git
+dist-server
+/data

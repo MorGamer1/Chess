@@ -9,6 +9,15 @@ services:
     ports:
       - "8086:8080"
     environment:
+      # Chess.com players whose analyses are saved on the server, for example
+      # "anna" or "anna, ben". Empty means nobody: games stay in each browser.
+      SAVE_GAMES_OF: "${SAVE_GAMES_OF:-}"
       # Chess.com likes to know who to contact about automatic requests.
       # An email here is sent to Chess.com with each request. It's optional.
       CONTACT: "self-hosted"
+    volumes:
+      # The database. It stays when the container is updated.
+      - chess-data:/data
+
+volumes:
+  chess-data:

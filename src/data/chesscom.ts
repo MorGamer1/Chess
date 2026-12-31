@@ -1,23 +1,11 @@
-import { db, type SavedGame } from './db';
+import { db } from './db';
+import { toSavedGame, type ApiGame } from './savedGame';
 
 /*
  * The browser asks our own server for /chesscom/..., and the server passes it
- * on to https://api.chess.com/pub/... with a proper User-Agent (see nginx.conf
- * and vite.config.ts). That API only lists finished games.
+ * on to https://api.chess.com/pub/... with a proper User-Agent (see server/api.ts). That API only lists finished games.
  */
 const BASE = '/chesscom';
-
-type ApiPlayer = { username: string; rating?: number };
-type ApiGame = {
-  url: string;
-  uuid?: string;
-  pgn?: string;
-  rules: string;
-  time_class: string;
-  end_time: number;
-  white: ApiPlayer;
-  black: ApiPlayer;
-};
 
 export const isUsername = (name: string) => /^[\w-]{2,30}$/.test(name);
 
@@ -54,23 +42,6 @@ export async function listMonths(username: string): Promise<string[]> {
     .map(url => url.match(/(\d{4}\/\d{2})$/)?.[1])
     .filter(month => month !== undefined)
     .reverse();
-}
-
-export function toSavedGame(owner: string, game: ApiGame): SavedGame | null {
-  if (game.rules !== 'chess' || !game.pgn) return null; // variants need another engine
-  const result = game.pgn.match(/\[Result "([^"]+)"\]/)?.[1] ?? '*';
-  if (result === '*') return null;
-  return {
-    id: `${owner}-${game.uuid ?? game.url.split('/').pop()}`,
-    owner,
-    pgn: game.pgn,
-    white: { name: game.white.username, rating: game.white.rating },
-    black: { name: game.black.username, rating: game.black.rating },
-    result,
-    endedAt: game.end_time * 1000,
-    timeClass: game.time_class,
-    url: game.url,
-  };
 }
 
 /** Downloads one month into the browser's storage, unless it is already there. */

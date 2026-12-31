@@ -1,11 +1,7 @@
 import { useSyncExternalStore } from 'react';
+import { DEPTHS } from './depths';
 
-export const DEPTHS = [
-  { value: 12, name: 'Quick' },
-  { value: 15, name: 'Standard' },
-  { value: 18, name: 'Deep' },
-  { value: 21, name: 'Maximum' },
-] as const;
+export { DEPTHS };
 
 export type Settings = {
   username: string;

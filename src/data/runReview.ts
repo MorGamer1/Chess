@@ -7,6 +7,7 @@ import { analyzeGame } from '../engine/analyzeGame';
 import { browserTransport } from '../engine/engine';
 import { db, type SavedGame } from './db';
 import { engineCount, getSettings } from './settings';
+import { saveOnServer } from './sync';
 
 let book: Promise<OpeningBook> | undefined;
 export function openingBook() {
@@ -34,6 +35,7 @@ export async function reviewGame(
   const evals = await analyzeGame(game, { ...options, engines: engineCount(), createTransport: browserTransport });
   const review = buildReview(game, evals, await openingBook(), options.depth);
   await db.saveReview(id, review);
+  void saveOnServer(id, review);
   return review;
 }
 

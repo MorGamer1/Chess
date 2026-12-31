@@ -5,6 +5,7 @@ import type { Color, Label } from '../analysis/types';
 import { db } from '../data/db';
 import { reviewMany, useQueue } from '../data/runReview';
 import { useSettings } from '../data/settings';
+import { useSync } from '../data/sync';
 import { loadReviewedGames, summarize, type IdeaRow, type MissedMove, type ReviewedGame, type Row, type Stats } from '../data/stats';
 import { Badge } from './Badge';
 import { Board } from './Board';
@@ -15,6 +16,7 @@ export function StatsPage() {
   const { username } = useSettings();
   const owner = username.toLowerCase();
   const { waiting, done } = useQueue();
+  const { received } = useSync();
   const [games, setGames] = useState<ReviewedGame[]>();
   const [error, setError] = useState('');
   const [timeClass, setTimeClass] = useState('all');
@@ -27,7 +29,7 @@ export function StatsPage() {
     return () => {
       active = false;
     };
-  }, [owner, done]);
+  }, [owner, done, received]);
 
   const shown = useMemo(
     () => (games ?? []).filter(({ saved }) => timeClass === 'all' || saved.timeClass === timeClass),

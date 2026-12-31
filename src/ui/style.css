@@ -676,6 +676,11 @@ button[aria-pressed='true'] {
 .section-head {
   flex-wrap: wrap;
 }
+.saved-note {
+  margin: 0 0 0.75rem;
+  font-size: 0.875rem;
+  color: var(--ink-soft);
+}
 .section-head h2 {
   margin-right: auto;
 }

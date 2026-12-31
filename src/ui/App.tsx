@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { stopQueue, useQueue } from '../data/runReview';
 import { useSettings } from '../data/settings';
+import { syncPlayer } from '../data/sync';
 import { GamesPage } from './GamesPage';
 import { applyLook } from './look';
 import { PuzzlesPage } from './PuzzlesPage';
@@ -26,7 +27,8 @@ export function App() {
   const [, page = '', id = '', move] = useHash().split('/').map(decodeURIComponent);
   const dialog = useRef<HTMLDialogElement>(null);
   const queue = useQueue();
-  const { board, pieces } = useSettings();
+  const { board, pieces, username } = useSettings();
+  useEffect(() => void syncPlayer(username), [username]);
   useLayoutEffect(() => applyLook(board, pieces), [board, pieces]);
 
   const link = (target: string, name: string, isCurrent: boolean) => (

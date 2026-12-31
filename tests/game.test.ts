@@ -3,7 +3,7 @@ import { gameAccuracy, moveAccuracy } from '../src/analysis/accuracy';
 import { formatScore, whiteChance } from '../src/analysis/score';
 import { parseGame } from '../src/chess/game';
 import { findOpening } from '../src/chess/openings';
-import { toSavedGame } from '../src/data/chesscom';
+import { toSavedGame } from '../src/data/savedGame';
 import { parseInfo } from '../src/engine/engine';
 import { book, OPERA } from './helpers';
 

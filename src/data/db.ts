@@ -1,20 +1,8 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import type { Review } from '../analysis/types';
+import type { SavedGame } from './savedGame';
 
-export type Side = { name: string; rating?: number };
-
-export type SavedGame = {
-  id: string;
-  /** Lower-case Chess.com username, or PASTED for games added by hand. */
-  owner: string;
-  pgn: string;
-  white: Side;
-  black: Side;
-  result: string; // "1-0", "0-1" or "1/2-1/2"
-  endedAt: number; // milliseconds
-  timeClass: string; // bullet, blitz, rapid, daily
-  url?: string;
-};
+export type { SavedGame, Side } from './savedGame';
 
 export type Attempt = { solved: boolean; at: number; set: string };
 
