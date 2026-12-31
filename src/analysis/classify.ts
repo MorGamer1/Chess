@@ -65,7 +65,7 @@ function isRetreat(ply: Ply) {
 function isBrilliant({ ply, before, after, rating }: MoveContext, loss: number) {
   const now = chanceFor(ply.color, after.score);
   if (ply.san.startsWith('K') || ply.san.startsWith('O')) return false; // kings can't be offered
-  if (loss > EXCELLENT || now < 0.45) return false; // must work, and not end up worse
+  if (loss > EXCELLENT || now < 0.4) return false; // must work, and not leave a bad position
 
   // A sacrifice doesn't shine if another move was already winning easily.
   const alternative = before.lines.find(line => line.pv[0] !== ply.uci);
