@@ -1,0 +1,14 @@
+# Stack for Portainer. Opens at http://SERVER-IP:8086
+services:
+  chess-review:
+    image: ghcr.io/morgamer1/chess-review:latest
+    # To build it on the server instead, remove the line above and use:
+    # build: .
+    container_name: chess-review
+    restart: unless-stopped
+    ports:
+      - "8086:8080"
+    environment:
+      # Chess.com likes to know who to contact about automatic requests.
+      # An email here is sent to Chess.com with each request. It's optional.
+      CONTACT: "self-hosted"
